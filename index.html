@@ -1,0 +1,118 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>NFL Tippspiel</title><link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Condensed:wght@700;800&display=swap" rel="stylesheet"><style>
+:root{color-scheme:light dark;--bg:#f2f3f5;--card:#fff;--text:#111827;--line:#e2e5ea;--navy:#013369;--rot:#d50a0a}
+@media(prefers-color-scheme:dark){:root{--bg:#0b0f17;--card:#151b26;--text:#f1f3f6;--line:#2a3341}}
+*{box-sizing:border-box}body{font:16px Barlow,system-ui,sans-serif;background:var(--bg);color:var(--text);margin:0}
+header{background:var(--navy);color:#fff;border-bottom:5px solid var(--rot);padding:18px 16px}
+h1,h2,h3{font-family:"Barlow Condensed","Arial Narrow",sans-serif;text-transform:uppercase;font-weight:800;margin:0}
+h1,main{max-width:900px;margin:auto}h1{font-size:2.1em}main{padding:12px}
+h2{font-size:1.6em;border-left:6px solid var(--rot);padding-left:10px;margin:28px 0 10px}
+h3{background:var(--navy);color:#fff;padding:8px 12px;border-radius:8px 8px 0 0;font-size:1.25em;margin-top:14px}
+details{background:var(--card);border:1px solid var(--line);border-radius:8px;margin-bottom:8px;padding:10px 12px}
+details:first-child{border-left:6px solid var(--rot)}
+summary{display:flex;justify-content:space-between;font:700 1.35em "Barlow Condensed","Arial Narrow",sans-serif;text-transform:uppercase;cursor:pointer}
+.r{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:0 0 8px 8px;padding:4px}
+details .r{border:0;padding:0;margin-top:8px}
+.r table{border-collapse:separate;border-spacing:3px;font-size:.85em}
+.r td,.r th{min-width:26px;text-align:center;border-radius:4px;padding:5px 2px;white-space:nowrap}
+.r th{font-family:"Barlow Condensed","Arial Narrow",sans-serif;border-bottom:2px solid var(--rot);border-radius:0}
+.r td:first-child,.r th:first-child{position:sticky;left:0;background:var(--card);text-align:left;padding-right:8px;font-weight:600}
+.g{background:#137a3f;color:#fff}.n{background:var(--rot);color:#fff}.h{background:#ffb612;color:#000}.b{background:#8883;opacity:.6}.l{outline:2px solid #ffb612}.s{font-weight:700}
+input,button{font:inherit;padding:8px 12px;border-radius:6px;border:1px solid var(--line)}button{background:var(--rot);color:#fff;font-weight:600}
+.pf{display:inline-block;width:2.2em;font-size:.8em}.auf{color:#1a9c50}.ab{color:var(--rot)}.gleich{opacity:.45}summary small{font-size:.75em;opacity:.65;margin-right:10px}
+.logo{width:22px;height:22px;object-fit:contain;vertical-align:middle;margin-right:6px}
+nav{position:sticky;top:0;z-index:5;display:flex;gap:4px;background:var(--bg);padding:calc(8px + env(safe-area-inset-top,0px)) 0 8px}
+nav button{flex:1;min-height:44px;background:var(--card);color:var(--text);font:700 1.1em "Barlow Condensed","Arial Narrow",sans-serif;text-transform:uppercase}
+nav button.an{background:var(--rot);color:#fff}
+.wk td:last-child,.wk th:last-child{position:sticky;right:0;background:var(--card)}
+#login input,#login button{min-height:44px;font-size:16px}
+header{padding-top:calc(14px + env(safe-area-inset-top,0px))}
+@media(max-width:600px){
+ main{padding:6px 8px calc(16px + env(safe-area-inset-bottom,0px))}h1{font-size:1.6em}h2{font-size:1.35em;margin-top:14px}
+ #login input,#login button{width:100%;margin-bottom:8px}
+ .r table{font-size:.78em;border-spacing:2px}.r td,.r th{min-width:22px;padding:6px 1px}
+ .r td:first-child,.r th:first-child{padding-right:4px}.logo{width:18px;height:18px;margin-right:4px}
+ details{padding:12px 10px}summary{font-size:1.15em}.pf{width:1.9em}summary small{margin-right:6px}
+}
+.r{padding-left:0;padding-right:0}details .r{padding:0}
+.wk td:first-child,.wk th:first-child{box-shadow:-4px 0 0 var(--card),2px 0 0 var(--card);z-index:1}
+.wk td:last-child,.wk th:last-child{box-shadow:4px 0 0 var(--card),-2px 0 0 var(--card);z-index:1}
+</style></head><body>
+<header><h1>NFL Tippspiel 2026/27</h1></header><main>
+<div id="login"><input id="pw" type="password" placeholder="Passwort"> <button id="ok">Öffnen</button> <p id="fehler"></p></div>
+<p id="stand"></p><div id="liste"></div>
+</main>
+<script>
+const $=id=>document.getElementById(id),bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)),z=n=>n.toLocaleString("de-AT");
+let passwort="";
+const wk=[...Array(18).keys()];
+const KUERZEL=Object.fromEntries("ari:Cardinals atl:Falcons bal:Ravens buf:Bills car:Panthers chi:Bears cin:Bengals cle:Browns dal:Cowboys den:Broncos det:Lions gb:Packers hou:Texans ind:Colts jax:Jaguars kc:Chiefs lv:Raiders lac:Chargers lar:Rams mia:Dolphins min:Vikings ne:Patriots no:Saints nyg:Giants nyj:Jets phi:Eagles pit:Steelers sf:49ers sea:Seahawks tb:Buccs ten:Titans wsh:Commanders".split(" ").map(x=>x.split(":").reverse()));
+const logo=t=>`<img class="logo" src="https://a.espncdn.com/i/teamlogos/nfl/500/${KUERZEL[t]}.png" alt="" loading="lazy" onerror="this.style.visibility='hidden'">`;
+const kopf=erste=>`<tr><th>${erste}</th>${wk.map(w=>`<th>${w+1}</th>`).join("")}<th>Σ</th></tr>`;
+function zelle(v){
+  if(v==="")return "<td></td>";
+  if(v==="B")return '<td class="b" title="Freilos">–</td>';
+  if(v==="live")return '<td class="l" title="läuft">●</td>';
+  return `<td class="${v===1?"g":v?"h":"n"}" title="${v===1?"gewonnen":v?"unentschieden":"verloren"}">${v===1?"S":v?"U":"N"}</td>`;
+}
+const raster=s=>`<div class="r"><table class="wk">${kopf("Team")}${s.teams.map(t=>`<tr><td>${logo(t.team)}${t.team}</td>${t.feld.map(zelle).join("")}<td class="s">${z(t.regular)}</td></tr>`).join("")}
+<tr class="s"><td>Woche</td>${s.wochen.map((p,w)=>s.teams.some(t=>typeof t.feld[w]==="number")?`<td>${z(p)}</td>`:"<td></td>").join("")}<td>${z(s.wochen.reduce((a,b)=>a+b,0))}</td></tr></table></div>`;
+function alle(tab){
+  return `<h2>Mannschaften nach Experten</h2><p><small>S = Sieg, N = Niederlage, U = Unentschieden, – = Freilos. Σ = Punkte ohne Playoffs.</small></p>`+[...tab].sort((a,b)=>a.nr-b.nr).map(s=>`<h3>${s.name}</h3>${raster(s)}`).join("");
+}
+function ruhm(h){
+  if(!h)return "";
+  const plaetze={};
+  h.zeilen.forEach((z,p)=>z.slice(1).forEach(n=>{
+    let k=n.replace(/\*|\bSSS\b|\bSB\b/g,"").trim(); if(k==="Wadi")k="Wadi Wahn";
+    (plaetze[k]??=[]).push(p+1);
+  }));
+  const liste=Object.entries(plaetze).map(([n,p])=>({n,t:p.filter(x=>x===1).length,s:p.reduce((a,b)=>a+b,0)/p.length,a:p.length})).sort((a,b)=>a.s-b.s);
+  return `<h2>Hall of Fame</h2><div class="r"><table><tr><th>Platz</th>${h.jahre.map(j=>`<th>${j}</th>`).join("")}</tr>${h.zeilen.map(z=>`<tr>${z.map((v,i)=>`<td>${i?v:v.trim()}</td>`).join("")}</tr>`).join("")}</table></div>
+<p><small>${h.fussnoten.join("<br>")}</small></p><h3>Ewige Bilanz</h3><div class="r"><table><tr><th>Experte</th><th>Titel</th><th>Ø Platz</th><th>Saisonen</th></tr>${liste.map(x=>`<tr><td>${x.n}</td><td>${x.t}</td><td>${x.s.toFixed(2).replace(".",",")}</td><td>${x.a}</td></tr>`).join("")}</table></div>`;
+}
+function pfeil(n){
+  const [kl,txt,titel]=n>0?["auf","▲"+n,"nach oben"]:n<0?["ab","▼"+-n,"nach unten"]:["gleich","●","unverändert"];
+  return `<span class="pf ${kl}" title="${titel}">${txt}</span>`;
+}
+let tab="r",woche=0;
+function springe(){
+  document.querySelectorAll(".wk").forEach(t=>{
+    const r=t.parentElement,th=t.querySelectorAll("th");
+    if(woche&&r.clientWidth)r.scrollLeft=th[woche].offsetLeft+th[woche].offsetWidth+th[th.length-1].offsetWidth+6-r.clientWidth;
+  });
+}
+function wechsle(t){
+  tab=t;
+  document.querySelectorAll("section").forEach(e=>e.hidden=e.dataset.t!==t);
+  document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("an",b.dataset.t===t));
+  springe();
+}
+function zeige(d){
+  const offen=[...document.querySelectorAll("details[open]")].map(e=>e.dataset.n);
+  $("login").hidden=true;
+  $("stand").textContent="Stand: "+d.stand+(d.live?" · Spiele laufen gerade":"");
+  const rang=`<h2>Rangliste</h2>${d.woche?`<p><small>▲▼ Veränderung zur Vorwoche · +Zahl = Punkte in ${d.woche}</small></p>`:""}`+d.tabelle.map((s,i)=>`<details data-n="${s.name}" ${offen.includes(s.name)?"open":""}>
+  <summary><span>${pfeil(s.diff)}${s.platz??i+1}. ${s.name}</span><span>${d.woche?`<small>+${z(s.neu)}</small> `:""}<b>${z(s.punkte)}</b></span></summary>
+  ${raster(s)}<p><small>Playoff-Punkte: ${s.teams.filter(t=>t.bonus).map(t=>t.team+" +"+z(t.bonus)).join(", ")||"noch keine"}</small></p></details>`).join("");
+  const reiter=[["r","Rangliste",rang],["t","Teams",alle(d.tabelle)],["h","Hall of Fame",ruhm(d.hall)]].filter(x=>x[2]);
+  $("liste").innerHTML=`<nav>${reiter.map(x=>`<button data-t="${x[0]}" onclick="wechsle('${x[0]}')">${x[1]}</button>`).join("")}</nav>`+reiter.map(x=>`<section data-t="${x[0]}">${x[2]}</section>`).join("");
+  woche=+(d.woche||"").replace(/\D/g,"");
+  document.querySelectorAll("details").forEach(e=>e.ontoggle=springe);
+  wechsle(tab);
+}
+async function lade(){
+  try{
+    const v=await (await fetch("data.json?"+Date.now())).json();
+    const basis=await crypto.subtle.importKey("raw",new TextEncoder().encode(passwort),"PBKDF2",false,["deriveKey"]);
+    const key=await crypto.subtle.deriveKey({name:"PBKDF2",salt:bytes(v.salt),iterations:600000,hash:"SHA-256"},basis,{name:"AES-GCM",length:256},false,["decrypt"]);
+    const klar=await crypto.subtle.decrypt({name:"AES-GCM",iv:bytes(v.iv)},key,bytes(v.ct));
+    zeige(JSON.parse(new TextDecoder().decode(klar)));
+  }catch(e){ if(!$("login").hidden)$("fehler").textContent="Falsches Passwort oder Daten noch nicht vorhanden."; }
+}
+if(window.VORSCHAU)zeige(window.VORSCHAU);else{
+  $("ok").onclick=()=>{passwort=$("pw").value;lade()};
+  $("pw").onkeydown=e=>{if(e.key==="Enter")$("ok").click()};
+  setInterval(()=>{if($("login").hidden)lade()},120000);
+}
+</script></body></html>
