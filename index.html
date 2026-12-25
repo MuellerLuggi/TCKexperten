@@ -37,6 +37,10 @@ header{padding-top:calc(14px + env(safe-area-inset-top,0px))}
 .r{padding-left:0;padding-right:0}details .r{padding:0}
 .wk td:first-child,.wk th:first-child{box-shadow:-4px 0 0 var(--card),2px 0 0 var(--card);z-index:1}
 .wk td:last-child,.wk th:last-child{box-shadow:4px 0 0 var(--card),-2px 0 0 var(--card);z-index:1}
+.spiel{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin-bottom:8px}
+.sp{display:flex;align-items:center;gap:4px;margin-top:6px}.sp span{flex:1}.sp small{opacity:.65;margin-left:6px}
+nav button{padding:6px 2px}
+@media(max-width:420px){nav button{font-size:.95em}}
 </style></head><body>
 <header><h1>NFL Tippspiel 2026/27</h1></header><main>
 <div id="login"><input id="pw" type="password" placeholder="Passwort"> <button id="ok">Öffnen</button> <p id="fehler"></p></div>
@@ -88,6 +92,12 @@ function wechsle(t){
   document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("an",b.dataset.t===t));
   springe();
 }
+function spielplan(p){
+  if(!p)return "";
+  const wann=iso=>!iso?"":new Date(iso).toLocaleString("de-AT",{timeZone:"Europe/Vienna",weekday:"short",day:"2-digit",month:"2-digit",...(iso.length>10?{hour:"2-digit",minute:"2-digit"}:{})});
+  const zeile=(s,k)=>{const t=s[k],w=s[k+"Wer"];return `<div class="sp">${KUERZEL[t]?logo(t):""}<span><b>${t||"noch offen"}</b> <small>${w||""}</small></span><b>${s.status==="pre"?"":s[k+"P"]}</b></div>`};
+  return `<h2>Spielplan ${p.titel}</h2>${p.spiele.map(s=>`<div class="spiel"><small>${wann(s.zeit)}${s.status==="in"?' · <b class="ab">läuft</b>':s.status==="post"?" · beendet":""}</small>${zeile(s,"gast")}${zeile(s,"heim")}</div>`).join("")}<p><small>Oben das Auswärtsteam, unten das Heimteam. Uhrzeiten in österreichischer Zeit.</small></p>`;
+}
 function zeige(d){
   const offen=[...document.querySelectorAll("details[open]")].map(e=>e.dataset.n);
   $("login").hidden=true;
@@ -95,7 +105,7 @@ function zeige(d){
   const rang=`<h2>Rangliste</h2>${d.woche?`<p><small>▲▼ Veränderung zur Vorwoche · +Zahl = Punkte in ${d.woche}</small></p>`:""}`+d.tabelle.map((s,i)=>`<details data-n="${s.name}" ${offen.includes(s.name)?"open":""}>
   <summary><span>${pfeil(s.diff)}${s.platz??i+1}. ${s.name}</span><span>${d.woche?`<small>+${z(s.neu)}</small> `:""}<b>${z(s.punkte)}</b></span></summary>
   ${raster(s)}<p><small>Playoff-Punkte: ${s.teams.filter(t=>t.bonus).map(t=>t.team+" +"+z(t.bonus)).join(", ")||"noch keine"}</small></p></details>`).join("");
-  const reiter=[["r","Rangliste",rang],["t","Teams",alle(d.tabelle)],["h","Hall of Fame",ruhm(d.hall)]].filter(x=>x[2]);
+  const reiter=[["r","Rangliste",rang],["s","Spielplan",spielplan(d.plan)],["t","Teams",alle(d.tabelle)],["h","Hall of Fame",ruhm(d.hall)]].filter(x=>x[2]);
   $("liste").innerHTML=`<nav>${reiter.map(x=>`<button data-t="${x[0]}" onclick="wechsle('${x[0]}')">${x[1]}</button>`).join("")}</nav>`+reiter.map(x=>`<section data-t="${x[0]}">${x[2]}</section>`).join("");
   woche=+(d.woche||"").replace(/\D/g,"");
   document.querySelectorAll("details").forEach(e=>e.ontoggle=springe);

@@ -19,7 +19,7 @@ def hole():
             for e in events:
                 c = e["competitions"][0]
                 teams = {x["homeAway"]: x for x in c["competitors"]}
-                s = {"typ": typ, "woche": w, "status": c["status"]["type"]["state"]}  # pre / in / post
+                s = {"typ": typ, "woche": w, "status": c["status"]["type"]["state"], "zeit": e.get("date")}  # pre / in / post
                 for k, seite in (("heim", "home"), ("gast", "away")):
                     x = teams[seite]
                     s[k] = T.get(x["team"]["abbreviation"])
@@ -67,7 +67,17 @@ def rechne(spiele, spieler):
                         "wochen": [sum(pkt[t][i] for t in teams) for i in range(18)],
                         "punkte": sum(x["regular"] + x["bonus"] for x in liste)})
     tabelle.sort(key=lambda x: -x["punkte"])
-    return {"stand": datetime.datetime.now(ZoneInfo("Europe/Vienna")).strftime("%d.%m.%Y %H:%M"),
+    # Spieltag: die früheste Woche mit noch nicht beendeten Spielen, sonst die letzte
+    offen = [(s["typ"], s["woche"]) for s in spiele if s["status"] != "post"]
+    akt = min(offen) if offen else max(((s["typ"], s["woche"]) for s in spiele), default=None)
+    wer = {t: name for name, teams in spieler.items() for t in teams}
+    runde = {1: "Wild Card", 2: "Divisional Round", 3: "Conference-Finale", 5: "Super Bowl"}
+    plan = None
+    if akt:
+        plan = {"titel": f"Woche {akt[1]}" if akt[0] == 2 else runde[akt[1]],
+                "spiele": sorted(({**s, "heimWer": wer.get(s["heim"]), "gastWer": wer.get(s["gast"])}
+                                  for s in spiele if (s["typ"], s["woche"]) == akt), key=lambda s: s.get("zeit") or "")}
+    return {"plan": plan, "stand": datetime.datetime.now(ZoneInfo("Europe/Vienna")).strftime("%d.%m.%Y %H:%M"),
             "live": any(s["status"] == "in" for s in spiele), "tabelle": tabelle}
 
 def trend(spiele, spieler):
