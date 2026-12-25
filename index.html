@@ -44,11 +44,14 @@ nav button{padding:6px 2px}
 </style></head><body>
 <header><h1>NFL Tippspiel 2026/27</h1></header><main>
 <div id="login"><input id="pw" type="password" placeholder="Passwort"> <button id="ok">Öffnen</button> <p id="fehler"></p></div>
-<p id="stand"></p><div id="liste"></div>
+<p id="stand"></p><div id="liste"></div><p><button id="raus" hidden>Abmelden</button></p>
 </main>
 <script>
 const $=id=>document.getElementById(id),bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)),z=n=>n.toLocaleString("de-AT");
 let passwort="";
+const KEY="tippspiel-pw";
+const speicher={lies(){try{return localStorage.getItem(KEY)||""}catch(e){return ""}},
+  merke(p){try{localStorage.setItem(KEY,p)}catch(e){}},loesche(){try{localStorage.removeItem(KEY)}catch(e){}}};
 const wk=[...Array(18).keys()];
 const KUERZEL=Object.fromEntries("ari:Cardinals atl:Falcons bal:Ravens buf:Bills car:Panthers chi:Bears cin:Bengals cle:Browns dal:Cowboys den:Broncos det:Lions gb:Packers hou:Texans ind:Colts jax:Jaguars kc:Chiefs lv:Raiders lac:Chargers lar:Rams mia:Dolphins min:Vikings ne:Patriots no:Saints nyg:Giants nyj:Jets phi:Eagles pit:Steelers sf:49ers sea:Seahawks tb:Buccs ten:Titans wsh:Commanders".split(" ").map(x=>x.split(":").reverse()));
 const logo=t=>`<img class="logo" src="https://a.espncdn.com/i/teamlogos/nfl/500/${KUERZEL[t]}.png" alt="" loading="lazy" onerror="this.style.visibility='hidden'">`;
@@ -118,11 +121,15 @@ async function lade(){
     const key=await crypto.subtle.deriveKey({name:"PBKDF2",salt:bytes(v.salt),iterations:600000,hash:"SHA-256"},basis,{name:"AES-GCM",length:256},false,["decrypt"]);
     const klar=await crypto.subtle.decrypt({name:"AES-GCM",iv:bytes(v.iv)},key,bytes(v.ct));
     zeige(JSON.parse(new TextDecoder().decode(klar)));
-  }catch(e){ if(!$("login").hidden)$("fehler").textContent="Falsches Passwort oder Daten noch nicht vorhanden."; }
+    speicher.merke(passwort);$("raus").hidden=false;$("fehler").textContent="";
+  }catch(e){ if(e.name==="OperationError"){speicher.loesche();$("login").hidden=false;$("raus").hidden=true;$("liste").innerHTML=$("stand").textContent=""}
+    if(!$("login").hidden)$("fehler").textContent="Falsches Passwort oder Daten noch nicht vorhanden."; }
 }
 if(window.VORSCHAU)zeige(window.VORSCHAU);else{
   $("ok").onclick=()=>{passwort=$("pw").value;lade()};
   $("pw").onkeydown=e=>{if(e.key==="Enter")$("ok").click()};
+  $("raus").onclick=()=>{speicher.loesche();location.reload()};
+  passwort=speicher.lies();if(passwort)lade();
   setInterval(()=>{if($("login").hidden)lade()},120000);
 }
 </script></body></html>
