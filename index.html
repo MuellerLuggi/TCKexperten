@@ -95,11 +95,30 @@ function wechsle(t){
   document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("an",b.dataset.t===t));
   springe();
 }
+// Live-Stände: die Seite fragt ESPN selbst ab (SAISON wie in update.py)
+const SAISON=2026;
+let plan=null,live={};
+async function holeLive(){
+  const s=plan&&plan.spiele[0];
+  if(!s||document.hidden)return;
+  try{
+    const j=await (await fetch(`https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?dates=${SAISON}&seasontype=${s.typ}&week=${s.woche}`)).json();
+    for(const e of j.events){
+      const c=e.competitions[0],st=c.status,h=c.competitors.find(x=>x.homeAway==="home"),g=c.competitors.find(x=>x.homeAway==="away");
+      live[h.team.abbreviation.toLowerCase()]={status:st.type.state,heimP:+h.score||0,gastP:+g.score||0,
+        info:st.type.name==="STATUS_HALFTIME"?"Halbzeit":`${st.period>4?"Verlängerung":st.period+". Viertel"} · ${st.displayClock}`};
+    }
+    const ziel=document.querySelector('section[data-t="s"]');
+    if(ziel)ziel.innerHTML=spielplan(plan);
+  }catch(e){}   // ESPN nicht erreichbar: Stand des Bots bleibt stehen
+}
 function spielplan(p){
   if(!p)return "";
+  plan=p;
+  const spiele=p.spiele.map(s=>({...s,...live[KUERZEL[s.heim]]}));
   const wann=iso=>!iso?"":new Date(iso).toLocaleString("de-AT",{timeZone:"Europe/Vienna",weekday:"short",day:"2-digit",month:"2-digit",...(iso.length>10?{hour:"2-digit",minute:"2-digit"}:{})});
   const zeile=(s,k)=>{const t=s[k],w=s[k+"Wer"];return `<div class="sp">${KUERZEL[t]?logo(t):""}<span><b>${t||"noch offen"}</b> <small>${w||""}</small></span><b>${s.status==="pre"?"":s[k+"P"]}</b></div>`};
-  return `<h2>Spielplan ${p.titel}</h2>${p.spiele.map(s=>`<div class="spiel"><small>${wann(s.zeit)}${s.status==="in"?' · <b class="ab">läuft</b>':s.status==="post"?" · beendet":""}</small>${zeile(s,"gast")}${zeile(s,"heim")}</div>`).join("")}<p><small>Oben das Auswärtsteam, unten das Heimteam. Uhrzeiten in österreichischer Zeit.</small></p>`;
+  return `<h2>Spielplan ${p.titel}</h2>${spiele.map(s=>`<div class="spiel"><small>${wann(s.zeit)}${s.status==="in"?` · <b class="ab">läuft${s.info?" · "+s.info:""}</b>`:s.status==="post"?" · beendet":""}</small>${zeile(s,"gast")}${zeile(s,"heim")}</div>`).join("")}<p><small>Oben das Auswärtsteam, unten das Heimteam. Uhrzeiten in österreichischer Zeit.</small></p>`;
 }
 function zeige(d){
   const offen=[...document.querySelectorAll("details[open]")].map(e=>e.dataset.n);
@@ -113,6 +132,7 @@ function zeige(d){
   woche=+(d.woche||"").replace(/\D/g,"");
   document.querySelectorAll("details").forEach(e=>e.ontoggle=springe);
   wechsle(tab);
+  holeLive();
 }
 async function lade(){
   try{
@@ -125,6 +145,8 @@ async function lade(){
   }catch(e){ if(e.name==="OperationError"){speicher.loesche();$("login").hidden=false;$("raus").hidden=true;$("liste").innerHTML=$("stand").textContent=""}
     if(!$("login").hidden)$("fehler").textContent="Falsches Passwort oder Daten noch nicht vorhanden."; }
 }
+setInterval(holeLive,30000);
+document.addEventListener("visibilitychange",holeLive);
 if(window.VORSCHAU)zeige(window.VORSCHAU);else{
   $("ok").onclick=()=>{passwort=$("pw").value;lade()};
   $("pw").onkeydown=e=>{if(e.key==="Enter")$("ok").click()};
