@@ -41,6 +41,12 @@ header{padding-top:calc(14px + env(safe-area-inset-top,0px))}
 .sp{display:flex;align-items:center;gap:4px;margin-top:6px}.sp span{flex:1}.sp small{opacity:.65;margin-left:6px}
 nav button{padding:6px 2px}
 @media(max-width:420px){nav button{font-size:.95em}}
+.po{background:var(--card);border:1px solid var(--line);border-radius:0 0 8px 8px;padding:2px 8px 8px}
+.po em{font-style:normal;width:1.4em;opacity:.6}.po .grenze{border-top:3px solid var(--rot);padding-top:6px}.draussen{opacity:.6}
+nav{flex-wrap:wrap}nav button{flex:1 0 30%;padding:6px 10px;white-space:nowrap}
+.paar{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--navy);border-radius:8px;padding:6px 10px;margin-top:8px}
+.paar em{font-style:normal;width:1.4em;opacity:.6}.paar details{border:0;padding:6px 0 0;margin:0}.paar summary{font-size:1em}
+a{color:inherit}.zurueck{display:none}.nurpo nav{display:none}.nurpo .zurueck{display:block}
 </style></head><body>
 <header><h1>NFL Tippspiel 2026/27</h1></header><main>
 <div id="login"><input id="pw" type="password" placeholder="Passwort"> <button id="ok">Öffnen</button> <p id="fehler"></p></div>
@@ -112,6 +118,47 @@ async function holeLive(){
     if(ziel)ziel.innerHTML=spielplan(plan);
   }catch(e){}   // ESPN nicht erreichbar: Stand des Bots bleibt stehen
 }
+// Playoff-Picture: Setzliste samt Tiebreakern kommt fertig von ESPN
+let besitzer={},setzliste=null,poFehler=false;
+const eintraege=k=>[...(k.standings?.entries||[]),...(k.children||[]).flatMap(eintraege)];
+async function holePlayoffs(){
+  if(document.hidden&&setzliste)return;
+  try{
+    const j=await (await fetch(`https://site.api.espn.com/apis/v2/sports/football/nfl/standings?season=${SAISON}&seasontype=2`)).json();
+    const neu=j.children.map(k=>({name:k.abbreviation||k.name,teams:eintraege(k).map(e=>{
+      const st=n=>e.stats.find(x=>x.name===n)||{};
+      const team=Object.keys(KUERZEL).find(t=>KUERZEL[t]===e.team.abbreviation.toLowerCase());
+      return {team,platz:+st("playoffSeed").value,bilanz:`${st("wins").value||0}-${st("losses").value||0}${st("ties").value?"-"+st("ties").value:""}`,marke:st("clincher").displayValue||""};
+    }).sort((a,b)=>a.platz-b.platz)}));
+    if(!neu.length||neu.some(k=>k.teams.length<7||k.teams.some(t=>!t.team||!t.platz)))throw new Error("unvollständig");
+    setzliste=neu;poFehler=false;
+  }catch(e){poFehler=true}
+  const ziel=document.querySelector('section[data-t="p"]');
+  if(ziel)ziel.innerHTML=playoffs();
+}
+function playoffs(){
+  let html="<h2>Playoff-Picture</h2>";
+  if(!setzliste)return html+`<p>${poFehler?"ESPN ist gerade nicht erreichbar.":"Wird geladen …"}</p>`;
+  const name=t=>`${logo(t.team)}<b>${t.team}</b> <small>${besitzer[t.team]||""}</small>`;
+  const zeile=x=>`<div class="sp"><em>${x.platz}</em>${logo(x.team)}<span><b>${x.team}</b> <small>${besitzer[x.team]||""}</small></span><small>${x.marke==="e"?"ausgeschieden":x.marke?"fix dabei":""}</small><b>${x.bilanz}</b></div>`;
+  for(const k of setzliste){
+    const t=k.teams;
+    html+=`<h3>${k.name}</h3><div class="paar"><small>Freilos</small>${zeile(t[0])}</div>
+    ${[[1,6],[2,5],[3,4]].map(([a,b])=>`<div class="paar"><small>Wild Card · unten Heimrecht</small>${zeile(t[b])}${zeile(t[a])}</div>`).join("")}
+    <div class="paar"><small>Verfolger</small>${t.slice(7,10).map(zeile).join("")}<details><summary>Alle weiteren</summary>${t.slice(10).map(zeile).join("")}</details></div>`;
+  }
+  return html+`<p><small>Stand, wenn die Saison jetzt enden würde.${poFehler?" Letzter Abruf fehlgeschlagen, Stand eventuell veraltet.":""}</small></p>
+  <p><a href="https://www.nfl.com/standings/playoff-picture" target="_blank" rel="noopener">Original auf NFL.com ansehen ↗</a></p>`;
+}
+// Eigene Seite unter …/#playoffs
+function ansicht(){
+  const nur=location.hash==="#playoffs";
+  document.body.classList.toggle("nurpo",nur);
+  if(nur)document.querySelectorAll("section").forEach(e=>e.hidden=e.dataset.t!=="p");
+  else if(document.querySelector("nav"))wechsle(tab);
+  scrollTo(0,0);
+}
+addEventListener("hashchange",ansicht);
 function spielplan(p){
   if(!p)return "";
   plan=p;
@@ -127,12 +174,15 @@ function zeige(d){
   const rang=`<h2>Rangliste</h2>${d.woche?`<p><small>▲▼ Veränderung zur Vorwoche · +Zahl = Punkte in ${d.woche}</small></p>`:""}`+d.tabelle.map((s,i)=>`<details data-n="${s.name}" ${offen.includes(s.name)?"open":""}>
   <summary><span>${pfeil(s.diff)}${s.platz??i+1}. ${s.name}</span><span>${d.woche?`<small>+${z(s.neu)}</small> `:""}<b>${z(s.punkte)}</b></span></summary>
   ${raster(s)}<p><small>Playoff-Punkte: ${s.teams.filter(t=>t.bonus).map(t=>t.team+" +"+z(t.bonus)).join(", ")||"noch keine"}</small></p></details>`).join("");
+  besitzer=Object.fromEntries(d.tabelle.flatMap(x=>x.teams.map(t=>[t.team,x.name])));
   const reiter=[["r","Rangliste",rang],["s","Spielplan",spielplan(d.plan)],["t","Teams",alle(d.tabelle)],["h","Hall of Fame",ruhm(d.hall)]].filter(x=>x[2]);
-  $("liste").innerHTML=`<nav>${reiter.map(x=>`<button data-t="${x[0]}" onclick="wechsle('${x[0]}')">${x[1]}</button>`).join("")}</nav>`+reiter.map(x=>`<section data-t="${x[0]}">${x[2]}</section>`).join("");
+  $("liste").innerHTML=`<nav>${reiter.map(x=>`<button data-t="${x[0]}" onclick="wechsle('${x[0]}')">${x[1]}</button>`).join("")}<button onclick="location.hash='playoffs'">Playoff-Picture ↗</button></nav><p class="zurueck"><a href="#">← Zurück zum Tippspiel</a></p>`+reiter.map(x=>`<section data-t="${x[0]}">${x[2]}</section>`).join("")+`<section data-t="p" hidden>${playoffs()}</section>`;
   woche=+(d.woche||"").replace(/\D/g,"");
   document.querySelectorAll("details").forEach(e=>e.ontoggle=springe);
   wechsle(tab);
+  if(location.hash==="#playoffs")ansicht();
   holeLive();
+  holePlayoffs();
 }
 async function lade(){
   try{
@@ -146,6 +196,7 @@ async function lade(){
     if(!$("login").hidden)$("fehler").textContent="Falsches Passwort oder Daten noch nicht vorhanden."; }
 }
 setInterval(holeLive,30000);
+setInterval(()=>{if(besitzer&&document.querySelector("nav"))holePlayoffs()},60000);
 document.addEventListener("visibilitychange",holeLive);
 if(window.VORSCHAU)zeige(window.VORSCHAU);else{
   $("ok").onclick=()=>{passwort=$("pw").value;lade()};
